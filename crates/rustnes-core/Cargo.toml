@@ -1,0 +1,10 @@
+[package]
+name = "rustnes-core"
+description = "NES emulator core: 2A03 CPU and APU, 2C02 PPU, cartridge mappers 0 to 4"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
