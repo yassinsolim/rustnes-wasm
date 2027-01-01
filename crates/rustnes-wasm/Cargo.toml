@@ -1,0 +1,17 @@
+[package]
+name = "rustnes-wasm"
+description = "WebAssembly interface for the rustnes emulator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rustnes-core = { path = "../rustnes-core" }
+rustnes-roms = { path = "../rustnes-roms" }
+
+[lints]
+workspace = true
