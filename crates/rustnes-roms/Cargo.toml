@@ -1,0 +1,13 @@
+[package]
+name = "rustnes-roms"
+description = "6502 assembler, tile builder and three original homebrew NES cartridges"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rustnes-core = { path = "../rustnes-core" }
+
+[lints]
+workspace = true
