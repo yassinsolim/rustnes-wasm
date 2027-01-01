@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>RUSTNES WASM: NES emulator and hardware debugger</title>
+    <meta name="description" content="An NES emulator in Rust and WebAssembly with a CRT shader, rewind, a live hardware debugger and three original homebrew games." />
+    <meta name="theme-color" content="#1d2b30" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <h1>RUSTNES <span>WASM</span></h1>
+      <p>6502, 2C02 and 2A03 in your browser</p>
+      <nav>
+        <button type="button" id="debugger-toggle" aria-controls="debugger">Debugger</button>
+        <a href="https://github.com/yassinsolim/rustnes-wasm">Source</a>
+      </nav>
+    </header>
+
+    <main id="bench">
+      <section class="play" aria-label="Console">
+        <div class="tv" id="tv">
+          <div class="tube">
+            <canvas id="screen" width="256" height="240" tabindex="0" aria-label="Game screen"></canvas>
+            <div class="osd" id="osd" hidden>◀◀ <span id="osd-time"></span></div>
+          </div>
+          <div class="fascia">
+            <i class="led" aria-hidden="true"></i>
+            <div class="segments" id="displays" role="group" aria-label="Display mode">
+              <button type="button" data-display="crt">CRT Trinitron</button>
+              <button type="button" data-display="crisp">Crisp Pixels</button>
+              <button type="button" data-display="ntsc">Warm NTSC</button>
+            </div>
+            <div class="grille" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <div class="deck">
+          <div class="row">
+            <button type="button" id="pause">Pause</button>
+            <button type="button" id="rewind">Rewind <kbd>Backspace</kbd></button>
+            <button type="button" id="save-state">Save <kbd>F5</kbd></button>
+            <button type="button" id="load-state">Load <kbd>F8</kbd></button>
+            <button type="button" id="reset">Reset</button>
+          </div>
+          <div class="row">
+            <label class="tape">Rewind tape <meter id="tape" min="0" max="10" value="0"></meter> <output id="tape-time">0.0 s</output></label>
+            <button type="button" id="mute" aria-pressed="false">Mute</button>
+            <label class="volume">Volume <input type="range" id="volume" min="0" max="100" value="70" /></label>
+          </div>
+          <p id="message" role="status"></p>
+        </div>
+
+        <div class="controller" id="controller">
+          <div class="pad" id="dpad" role="group" aria-label="D-pad">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <path class="cross" d="M43 4h34a5 5 0 0 1 5 5v29h29a5 5 0 0 1 5 5v34a5 5 0 0 1-5 5H82v29a5 5 0 0 1-5 5H43a5 5 0 0 1-5-5V82H9a5 5 0 0 1-5-5V43a5 5 0 0 1 5-5h29V9a5 5 0 0 1 5-5z" />
+              <path class="arrow" data-button="up" d="M60 13l9 13H51z" />
+              <path class="arrow" data-button="down" d="M60 107l9-13H51z" />
+              <path class="arrow" data-button="left" d="M13 60l13-9v18z" />
+              <path class="arrow" data-button="right" d="M107 60l-13-9v18z" />
+            </svg>
+          </div>
+          <div class="menu-keys">
+            <button type="button" class="pill" data-button="select" tabindex="-1"><i></i>Select</button>
+            <button type="button" class="pill" data-button="start" tabindex="-1"><i></i>Start</button>
+          </div>
+          <div class="ab">
+            <button type="button" class="round" data-button="b" tabindex="-1" aria-label="B button">B</button>
+            <button type="button" class="round" data-button="a" tabindex="-1" aria-label="A button">A</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="shelf" aria-labelledby="shelf-title">
+        <h2 id="shelf-title">Cartridges</h2>
+        <div class="carts" id="carts"></div>
+        <label class="load" for="rom-file">
+          <strong>Load your own .nes</strong>
+          <span>or drop a file anywhere. It stays on this device.</span>
+          <input type="file" id="rom-file" accept=".nes" />
+        </label>
+
+        <h2>Controls</h2>
+        <dl class="keys">
+          <div><dt><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></dt><dd>D-pad</dd></div>
+          <div><dt><kbd>X</kbd> <kbd>Z</kbd></dt><dd>A, B</dd></div>
+          <div><dt><kbd>Enter</kbd></dt><dd>Start</dd></div>
+          <div><dt><kbd>Shift</kbd></dt><dd>Select</dd></div>
+          <div><dt><kbd>Backspace</kbd> held</dt><dd>Rewind</dd></div>
+          <div><dt><kbd>Tab</kbd> held</dt><dd>4× speed</dd></div>
+          <div><dt><kbd>P</kbd> <kbd>N</kbd> <kbd>M</kbd></dt><dd>Pause, step, mute</dd></div>
+        </dl>
+        <p class="note" id="gamepad">Gamepads work too: press a button to connect one.</p>
+      </section>
+
+      <aside class="debugger" id="debugger" aria-label="Hardware debugger">
+        <div class="debug-bar">
+          <button type="button" id="debug-run">Pause</button>
+          <button type="button" id="step">Step opcode</button>
+          <button type="button" id="step-frame">Step frame</button>
+          <span id="cpu-status"></span>
+        </div>
+        <dl class="registers" id="registers"></dl>
+        <div class="flags" id="flags" role="group" aria-label="CPU flags"></div>
+        <div class="debug-columns">
+          <section>
+            <h2>6502 disassembly</h2>
+            <ol class="code" id="code"></ol>
+            <h2>Sound channels</h2>
+            <div class="meters" id="meters"></div>
+          </section>
+          <section>
+            <h2>CHR pattern tables</h2>
+            <canvas id="patterns" width="256" height="128" aria-label="Pattern tables, bank 0 and bank 1"></canvas>
+            <p class="note" id="tile-info">Point at a tile for its address.</p>
+            <h2>Nametables</h2>
+            <canvas id="nametables" width="512" height="480" aria-label="The four nametables"></canvas>
+          </section>
+        </div>
+        <h2>Palette RAM</h2>
+        <div class="swatches" id="swatches" role="group" aria-label="Palette for the pattern tables"></div>
+        <h2>OAM sprites <span id="sprite-count"></span></h2>
+        <div class="sprites" tabindex="0" role="region" aria-label="OAM sprite table">
+          <table>
+            <thead><tr><th>OAM</th><th>X</th><th>Y</th><th>Tile</th><th>Palette</th><th>Flip</th><th>Layer</th></tr></thead>
+            <tbody id="sprites"></tbody>
+          </table>
+        </div>
+      </aside>
+    </main>
+
+    <div class="drop" id="drop" hidden>Drop the .nes file to insert it</div>
+    <noscript>RUSTNES needs JavaScript and WebAssembly.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "name": "rustnes-web",
+  "description": "TV console and hardware debugger front end for the rustnes emulator",
+  "private": true,
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "wasm": "node scripts/build-wasm.mjs",
+    "dev": "npm run wasm && vite",
+    "build": "npm run wasm && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "npm run wasm && vitest run",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource/jetbrains-mono": "^6.0.3",
+    "@fontsource/saira-semi-condensed": "^6.0.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
